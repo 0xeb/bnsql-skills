@@ -1,6 +1,6 @@
 # bnsql-skills
 
-Claude Code and Codex plugin packaging for [bnsql](https://github.com/0xeb/bnsql) — a [live SQL](https://github.com/0xeb/libxsql) interface to Binary Ninja databases.
+Claude Code / Copilot CLI and Codex plugin packaging for [bnsql](https://github.com/0xeb/bnsql) — a [live SQL](https://github.com/0xeb/libxsql) interface to Binary Ninja databases.
 
 ## Prerequisites
 
@@ -10,7 +10,7 @@ Claude Code and Codex plugin packaging for [bnsql](https://github.com/0xeb/bnsql
 
 ## Installation
 
-### Claude Code
+### Claude Code / Copilot CLI
 
 ```bash
 /plugin marketplace add 0xeb/bnsql-skills
@@ -80,12 +80,14 @@ If you want to test directly from a checkout, keep the repo where it is and use 
 |-------|-------------|-------------|
 | `connect` | Connection, CLI, HTTP, MCP, routing index | Starting a session, CLI options, HTTP/MCP server, pragmas |
 | `disassembly` | Functions, segments, instructions, blocks | Querying disassembly, instruction analysis |
-| `data` | Strings, bytes, binary pattern search (`search_bytes`) | String search, byte access, binary pattern search |
+| `data` | Strings, bytes, binary pattern search (`byte_search`) | String search, byte access, binary pattern search |
 | `xrefs` | Cross-references and imports | Caller/callee analysis (`callers`/`callees` views), import queries |
 | `decompiler` | HLIL decompiler reference | Decompilation, HLIL variables, function calls |
 | `annotations` | Edit and annotate decompilation | Comments, renames, type application, explicit save |
 | `types` | Type system mechanics | Structs, enums, typedefs, function signatures |
 | `functions` | SQL functions reference | Look up any bnsql SQL function signature |
+| `python` | Execute Python inside Binary Ninja (`bnsql_python`) | Direct Binary Ninja API access when SQL surfaces are insufficient |
+| `ui-context` | Capture live Binary Ninja UI context (`get_ui_context_json`) | Resolving "here"/"this"/current view/selection in the BN GUI |
 | `analysis` | Analysis workflows and scenarios | Security audits, library detection, advanced SQL patterns |
 
 ## Notes
@@ -104,4 +106,4 @@ If you want to test directly from a checkout, keep the repo where it is and use 
 
 ## License
 
-This project and all its contents — including skill definitions, reference documentation, and configuration files — are licensed under the [MIT License](LICENSE).
+This project and all its contents — including skill definitions, reference documentation, and configuration files — are licensed under the [Human-Origin Source License v1.0](LICENSE).

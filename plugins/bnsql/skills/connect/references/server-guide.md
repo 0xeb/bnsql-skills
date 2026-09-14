@@ -27,6 +27,11 @@ bnsql sample.bndb --http --token mysecret
 
 *Auth required only if `--token` was specified.
 
+> **The `/query` body is the raw SQL itself — not a JSON object.** Send the SQL
+> as the request body (`-d "SELECT …"`); do **not** wrap it as `{"sql":"…"}`. A
+> JSON wrapper is handed verbatim to SQLite and fails with
+> `unrecognized token "{"`. (The *response* is JSON: `{success, results:[…]}`.)
+
 ### Example queries
 
 ```bash
@@ -36,7 +41,7 @@ curl -X POST http://localhost:8080/query \
 
 # Semicolon-separated script
 curl -X POST http://localhost:8080/query \
-  -d "SELECT * FROM db_info; SELECT COUNT(*) FROM funcs;"
+  -d "SELECT * FROM binary; SELECT COUNT(*) FROM funcs;"
 
 # With auth token
 curl -X POST http://localhost:8080/query \
@@ -46,9 +51,12 @@ curl -X POST http://localhost:8080/query \
 
 ### Response format
 
-The `/query` endpoint returns JSON. Single statements return the legacy
-column/row shape; semicolon-separated scripts return a `statements[]` array
-with one entry per statement.
+The `/query` endpoint returns JSON. Single statements use the same
+`results[]` envelope as scripts — there is **no** top-level `rows` key. Each
+entry in `results[]` carries `statement_index`, `columns`, `rows`, `row_count`,
+`elapsed_ms`, and `error`; the envelope also reports `success`,
+`statement_count`, and `row_count_total`. For a single statement, read
+`data["results"][0]["rows"]` (and `data["results"][0]["columns"]`).
 
 ### Python automation
 
@@ -61,7 +69,9 @@ resp = requests.post(
     headers={"Authorization": "Bearer mysecret"} if TOKEN else {},
 )
 data = resp.json()
-for row in data["rows"]:
+result = data["results"][0]
+print(result["columns"])
+for row in result["rows"]:
     print(row)
 ```
 

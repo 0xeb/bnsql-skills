@@ -11,7 +11,7 @@ allowed-tools:
 # SQL Function Catalog
 
 Use `SELECT name FROM pragma_function_list` for the live function list. The
-catalog below is canonical for v0.0.9 but verify against the runtime when in
+catalog below is canonical for v0.0.13 but verify against the runtime when in
 doubt.
 
 ## Performance class
@@ -32,21 +32,23 @@ pre-computed views (`callers`, `callees`) or pre-computed columns
 | Function | Description |
 |----------|-------------|
 | `disasm(addr)` | Single-instruction disassembly text |
+| `disasm(addr, count)` | Up to `count` disassembly lines (capped at 1000) |
 | `mnemonic(addr)` | Instruction mnemonic only |
+| `operand(addr, index)` | Zero-based disassembly operand text, or NULL |
 
 Byte reads use the `bytes` table:
-`SELECT hex(blob_concat(value)) FROM (SELECT value FROM bytes WHERE start_address = X AND n = N ORDER BY address)`
+`SELECT hex(blob_concat(value)) FROM (SELECT value FROM bytes WHERE start_addr = X AND n = N ORDER BY addr)`
 (or `blob_concat(value)` for BLOB).
 
 ## Binary search
 
 | Function | Description |
 |----------|-------------|
-| `search_bytes(pattern)` | All matches; returns JSON array |
-| `search_bytes(pattern, start, end)` | Search within range |
-| `search_first(pattern)` | First match address (or NULL) |
+| `byte_search(pattern)` (table) | All matches — `FROM byte_search(...)` → `addr, matched_hex, matched_bytes, size` |
+| `byte_search(pattern, start, end)` (table) | Matches within `[start, end)` |
+| `search_first(pattern)` (scalar) | First match address (or NULL) |
 
-See the `data` skill for pattern syntax (`??` wildcards, regex).
+See the `data` skill for pattern syntax (`??` / `4?` FlexHex wildcards).
 
 ## Names and functions
 
@@ -97,6 +99,24 @@ directly — these UDFs are for single-address lookups.
 |----------|-------------|
 | `decompile(addr)` | Full-function HLIL text |
 | `decompile(addr, limit)` | Limit-aware variant |
+| `decompile(addr, limit, refresh)` | Optionally reanalyze before rendering |
+| `hlil_at(addr)` | First HLIL expression rendered at an address |
+| `hlil_op_at(addr)` | Native HLIL operation name at an address |
+
+## Discovery and live-session bridges
+
+| Function | Description |
+|----------|-------------|
+| `entities_search(pattern[, limit][, offset])` | JSON entity search; limit defaults to 50 and is capped at 500 |
+| `get_ui_context_json()` | Live GUI context JSON — view kind + IL level, cursor, selection, highlight, split `panes[]`; works whether or not BN is focused. Stable unavailable envelope headlessly |
+| `bnsql_python(code[, sandbox])` | Gated Python snippet execution (all runtimes, headless included); see the `python` skill |
+| `bnsql_python_file(path[, sandbox])` | Gated Python file execution (all runtimes, headless included); see the `python` skill |
+
+## Aggregate
+
+| Function | Description |
+|----------|-------------|
+| `blob_concat(value)` | Concatenate BLOBs or integer bytes (0–255); NULL inputs are skipped |
 
 ## Display helpers
 

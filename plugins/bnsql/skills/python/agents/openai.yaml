@@ -1,0 +1,4 @@
+interface:
+  display_name: "bnsql Python"
+  short_description: "Run Python inside Binary Ninja through bnsql (GUI and headless)."
+  default_prompt: "Use $python to run a Python snippet or file inside Binary Ninja through bnsql and capture the output."

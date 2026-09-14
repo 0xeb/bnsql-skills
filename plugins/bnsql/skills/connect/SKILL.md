@@ -68,8 +68,8 @@ Use these commands first to avoid guessing behavior or schema:
 
 ```bash
 # Query a Binary Ninja database
-bnsql sample.bndb -c "SELECT * FROM db_info"
-bnsql sample.bndb -c "SELECT * FROM db_info; SELECT COUNT(*) FROM funcs;"
+bnsql sample.bndb -c "SELECT * FROM binary"
+bnsql sample.bndb -c "SELECT * FROM binary; SELECT COUNT(*) FROM funcs;"
 
 # Interactive REPL
 bnsql sample.bndb
@@ -79,7 +79,7 @@ bnsql sample.bndb --http 8080
 
 # Raw binary (.exe/.dll/firmware/etc.) — BN auto-analyzes on first open
 bnsql sample.exe --http 8080
-bnsql sample.exe -c "SELECT * FROM db_info"
+bnsql sample.exe -c "SELECT * FROM binary"
 
 # Query over HTTP
 curl -X POST http://127.0.0.1:8080/query -d "SELECT name, size FROM funcs LIMIT 5"
@@ -92,13 +92,60 @@ Critical guardrails:
   — raw binaries trigger fresh BN analysis and the resulting `.bndb` is
   auto-saved next to the source on clean exit. Do **not** pre-build a `.bndb`
   with `binaryninja --headless`; `bnsql raw.exe` does it in one shot.
-- Mutations (UPDATE/INSERT/DELETE, `set_name`, `set_comment`, type edits,
-  patches) are applied in-memory only. Call `SELECT save();` to persist to
+- Database mutations (UPDATE/INSERT/DELETE, `set_name`, `set_comment`, type edits,
+  bookmarks, pseudocode comments, patches) are applied in-memory only. Call
+  `SELECT save();` to persist to
   disk before exiting. **This is the explicit-save model introduced in v0.0.9.**
 - Discover schema before writing queries against unfamiliar surfaces:
   - REPL: `.schema <table>`
   - SQL: `PRAGMA table_xinfo(<table>);` (or `PRAGMA table_info(<table>);`)
-- Start orientation with `SELECT * FROM db_info;`.
+- Start orientation with `SELECT * FROM binary;`.
+
+---
+
+## The GUI plugin (the only route to UI context)
+
+Everything above is the CLI. One surface exists **only** inside a running Binary
+Ninja GUI, because it needs a live UI:
+
+- `get_ui_context_json()` — what the user is looking at (see the `ui-context` skill)
+
+`bnsql_python()` / `bnsql_python_file()` work in **every** runtime — headless
+CLI/`--http`/`--mcp` and the GUI plugin alike (see the `python` skill). The GUI
+plugin remains the route when you specifically want Python against the analyst's
+live GUI session.
+
+To reach them, the analyst starts the server from Binary Ninja's `Plugins → BNSQL`
+menu, then you query it over HTTP exactly as you would a CLI server:
+
+| Menu command | Effect |
+|---|---|
+| `Run SQL Query...` | one-off query in a dialog |
+| `Show Tables` | list the surface |
+| `Start HTTP Server...` | prompts for `port` or `host:port` |
+| `Stop HTTP Server` / `HTTP Server Status` | lifecycle |
+
+The prompt accepts a bare port (`8080` → loopback) or `host:port`
+(`0.0.0.0:8080`, `192.168.1.50:8080`, `[::1]:8080`). **Binding off-loopback
+prompts for an auth token** and, if left empty, requires confirming an
+unauthenticated exposure — that endpoint can execute Python once `enable_python`
+is on, so an open bind is remote code execution on the analyst's workstation. When
+a token is set, send it as `Authorization: Bearer <token>` (or `X-XSQL-Token`).
+
+Note the CLI **cannot attach** to a running GUI server — there is no `--url`
+option. Use `curl` or any HTTP client against `/query`.
+
+Check what a given endpoint supports before relying on it:
+
+```sql
+SELECT value FROM runtime_settings WHERE key = 'enable_python';  -- the gate
+```
+
+and `GET /status` reports `python_available` — whether a scripting provider exists
+at all. The two are independent: `enable_python: true` with
+`python_available: false` means the process environment is broken (typically a
+copied `binaryninjacore.dll` beside the executable splitting the provider
+registry — see the `python` skill), not that headless lacks Python.
 
 ---
 
@@ -126,7 +173,7 @@ Use this exact startup flow before deep analysis:
    `binaryninja --headless`; let `bnsql raw.exe` do it.
 2. Run orientation query:
    ```sql
-   SELECT * FROM db_info;
+   SELECT * FROM binary;
    ```
 3. Validate key entities exist:
    ```sql
@@ -157,7 +204,7 @@ shared agent behavior model.
 ### Read-First Contract
 
 - Read current state first (`SELECT`) before writes (`INSERT`/`UPDATE`/`DELETE`).
-- Confirm target precision using stable identifiers (`address`, `func_addr`, `from_ea`, `to_ea`).
+- Confirm target precision using stable identifiers (`addr`, `func_addr`, `from_addr`, `to_addr`).
 
 ### Anti-Guessing Contract
 
@@ -168,18 +215,26 @@ shared agent behavior model.
 
 ### Explicit-Save Contract (v0.0.9+)
 
-- Mutations to `funcs`, `names`, `comments`, `hlil_vars`, `types*`, `patches`,
-  and the `set_name`/`set_comment` UDFs are **applied in-memory but not
+- Mutations to `funcs`, `segments`, `names`, `comments`, `bookmarks`, `hlil_vars`,
+  `pseudocode`, `types*`, `patches`, and the `set_name`/`set_comment` UDFs are
+  **applied in-memory but not
   written to disk** until `SELECT save();` is called.
 - Always pair a mutation with a `save()` when the user expects the change to
   survive after exit.
-- Decompiler tables (`pseudocode`, `hlil_vars`, `hlil_calls`) auto-invalidate
-  their cache when a function's mutations land — no manual refresh needed.
+- A `hlil_vars` name/type rename/retype reflects in the **same session** (the
+  write's commit flushes analysis once) — the next `SELECT` shows it with no
+  `decompile(addr, ..., refresh=1)`; a batch rename in one `UPDATE` flushes once.
+- **Raw-binary sessions do not persist reliably.** When connected to a raw
+  binary (no `.bndb` backing), some writes apply lossily or not at all even
+  after `save()` — the `.bndb`-backed session is the durable path. A successful
+  mutation on a raw-binary session emits a warning steering you to a `.bndb`.
+  For lossless, durable edits, open/save a `.bndb` (`SELECT save();` creates one
+  next to the input) and re-run the edit there.
 
 ### Performance Contract
 
 - Always constrain high-cost surfaces (`xrefs`, `instructions`, `pseudocode`,
-  `hlil_vars`, `hlil_calls`) by key columns (`func_addr` / `func_ea`).
+  `hlil_vars`, `hlil_calls`) by key columns (`func_addr`).
 - For decompiler surfaces, enforce `func_addr = X` unless explicitly asked for
   broad scans.
 - Prefer the `callers` / `callees` pre-computed views over `func_start(addr)`
@@ -206,7 +261,9 @@ shared agent behavior model.
   your reply. Do **not** pipe responses through `python`/`jq` to pre-render a
   table — that discards the `success`/`elapsed_ms`/`error` fields and makes you
   reason over a lossy view. The CLI (`-c`/`-f`) already prints a table. Reserve
-  `jq`/`python` for extracting a value to feed a later query.
+  `jq`/`python` for extracting a value to feed a later query. (For direct
+  terminal/pipe use the server can emit `?format=text|csv|tsv`; as an agent,
+  consume `json`.)
 
 ---
 
@@ -219,11 +276,14 @@ Use this deterministic mapping for initial routing:
 | "what does this binary do?" / triage | `analysis` | `SELECT * FROM entries;` |
 | disassembly, segments, instructions | `disassembly` | `SELECT * FROM funcs LIMIT 20;` |
 | xrefs/callers/callees/import dependencies | `xrefs` | `SELECT * FROM callers WHERE callee_addr = ...;` |
-| strings/bytes/pattern search (`search_bytes`) | `data` | `SELECT * FROM strings LIMIT 20;` |
+| strings/bytes/pattern search (`byte_search`) | `data` | `SELECT * FROM strings LIMIT 20;` |
 | decompile/pseudocode/hlil variables/calls | `decompiler` | `SELECT decompile(0x...);` |
-| comments/renames/retyping/save | `annotations` | `SELECT ... FROM funcs WHERE address = ...;` |
+| comments/renames/retyping/save | `annotations` | `SELECT ... FROM funcs WHERE addr = ...;` |
 | type creation/struct/enum/member work | `types` | `SELECT * FROM types LIMIT 20;` |
 | SQL function lookup/signature recall | `functions` | `SELECT name FROM pragma_function_list;` |
+| runtime knobs / pragma surface / timeouts | `connect` | `SELECT key, value FROM runtime_settings;` |
+| what's on screen / current view / selection ("here", "this") | `ui-context` | `SELECT get_ui_context_json();` |
+| run Python / custom algorithm / BN API not in a table | `python` | `SELECT bnsql_python('...');` |
 
 When prompts span domains, execute in this order:
 
@@ -233,18 +293,45 @@ When prompts span domains, execute in this order:
 
 ---
 
-## welcome / db_info
+## binary
 
-Database orientation surface for quick session metadata. Use
-`PRAGMA table_xinfo(db_info)` to confirm the column shape against your bnsql
-version — common columns include processor/architecture, bitness, entry point,
-and counts of funcs/segments/names/strings.
+Database orientation surface for quick session metadata. `binary` is a
+key/value (EAV) table — three columns `key`, `value`, `type` (`type ∈ {string,
+hex, bool, int}`), one row per metadata item; the shape and canonical key names
+are shared across the tool family, and the `summary` row is emitted first so
+`SELECT * FROM binary` shows the digest up top. The keys are: `summary`,
+`tool_name` (`bnsql`), `tool_version` (build version), `processor`, `filetype`,
+`image_base`, `entry_point`, `min_addr`, `max_addr`, `is_64bit`, `bits`,
+`endianness`, `filename`, `platform` (bnsql extra).
+`min_addr` is the first valid/lowest mapped view address (`GetStart`), `max_addr`
+the end virtual address (`GetEnd`), and `image_base` the image base of the main
+input file (`GetImageBase`) — three distinct values (the image base is not the
+min address and not the entry point). Use `SELECT value FROM binary WHERE key =
+'entry_point'` to read a single field.
 
 ```sql
-SELECT * FROM db_info;
+SELECT * FROM binary;
+SELECT value FROM binary WHERE key = 'entry_point';
 ```
 
 For canonical schema and owner mapping, see `references/schema-catalog.md`.
+
+## runtime_settings
+
+Live table of runtime knobs — columns `key`, `value`, `type`, `scope`,
+`kind` (`value`/`action`) and `settable` (1 only when `UPDATE` is accepted), one
+**live** row per runtime key. Its `value` column is **writable**: change a value
+via `UPDATE runtime_settings SET value='<v>' WHERE key='<key>'` (INSERT/DELETE and
+read-only keys are rejected with a capability-scoped error). The two timeout-stack
+verbs stay pragmas (`PRAGMA bnsql.timeout_push = <ms>` /
+`PRAGMA bnsql.timeout_pop`). Keys: `query_timeout_ms`, `queue_admission_timeout_ms`,
+`max_queue`, `hints_enabled`, `enable_python`, `python_output_max`,
+`timeout_stack_depth`, `max_timeout_stack_depth`, `timeout_push`, `timeout_pop`.
+
+```sql
+SELECT key, value, type, scope, kind, settable FROM runtime_settings;
+UPDATE runtime_settings SET value='60000' WHERE key='query_timeout_ms';   -- then re-select to see it tracked
+```
 
 ---
 
@@ -277,14 +364,14 @@ data lives. BNSQL exposes addresses as unsigned integers. Use `hex(addr)`
 or `printf('0x%X', addr)` for display.
 
 ```sql
-SELECT hex(address) AS addr, name FROM funcs WHERE size > 1000;
+SELECT hex(addr) AS addr, name FROM funcs WHERE size > 1000;
 ```
 
 ### Functions
 
 Binary Ninja groups code into **functions** with:
 
-- `address` — Where the function begins
+- `addr` — Where the function begins
 - `name` — Assigned or auto-generated name (e.g. `main`, `sub_401000`)
 - `size` — Total bytes in the function
 
@@ -297,12 +384,12 @@ Binary analysis is about understanding **relationships**:
 
 - **Code xrefs** — Function calls, jumps between code
 - **Data xrefs** — Code reading/writing data locations, or data referring to other data (pointers)
-- `from_ea` → `to_ea` represents "address X references address Y"
+- `from_addr` → `to_addr` represents "address X references address Y"
 
-Use table: `xrefs(from_ea, to_ea, type, is_code, from_func)`.
+Use table: `xrefs(from_addr, to_addr, type, is_code, from_func)`.
 
 The `from_func` column is pre-computed (no UDF call per row) — use it for
-bulk call-graph queries instead of `func_start(from_ea)`.
+bulk call-graph queries instead of `func_start(from_addr)`.
 
 ### Segments
 
@@ -323,7 +410,7 @@ Within a function, **basic blocks** are straight-line code sequences:
 - Single entry, single exit
 - Useful for control flow analysis
 
-Use table: `blocks(start_ea, end_ea, func_ea)`.
+Use table: `blocks(start_addr, end_addr, func_addr)`.
 
 ### Decompilation (HLIL)
 
@@ -341,7 +428,7 @@ Core decompiler surfaces:
   "explain function logic".
 - `decompile(addr, limit)` — Limit-aware variant; useful when survey-decompiling
   many functions.
-- `pseudocode` table — for line-level filtering by `func_addr` / `ea`.
+- `pseudocode` table — for line-level filtering by `func_addr` / `addr`.
 - `hlil_vars` — local variable rename / type / comment updates.
 - `hlil_calls` — call-site analysis.
 
@@ -356,19 +443,20 @@ Some tables have **optimized filters** that use efficient BN API:
 | Table | Optimized Filter | Without Filter |
 |-------|------------------|----------------|
 | `instructions` | `func_addr = X` | O(all instructions) — SLOW |
-| `blocks` | `func_ea = X` | O(all blocks) |
-| `xrefs` | `to_ea = X` or `from_ea = X` | O(all xrefs) |
-| `pseudocode` | `func_addr = X` | **Decompiles ALL functions** |
-| `hlil_vars` | `func_addr = X` | **Decompiles ALL functions** |
-| `hlil_calls` | `func_addr = X` | **Decompiles ALL functions** |
+| `blocks` | `func_addr = X` | O(all blocks) |
+| `xrefs` | `to_addr = X` or `from_addr = X` | O(all xrefs) |
+| `pseudocode` | `func_addr = X` | **Materializes ALL functions** |
+| `hlil_vars` | `func_addr = X` | **Materializes ALL functions** |
+| `hlil_calls` | `func_addr = X` *or* `LIMIT` | Lazy: `LIMIT`/bounded decompiles a few; full scan decompiles all |
+| `_hlil_ast` | `func_addr = X` *or* `LIMIT` | Lazy (expert table); same as `hlil_calls` |
 
-**Always filter decompiler tables by `func_addr`!**
+**Filter `pseudocode`/`hlil_vars` by `func_addr`** (they materialize the whole binary). `hlil_calls`/`_hlil_ast` stream lazily, so a bounded `LIMIT` is also cheap.
 
 ### Use Pre-computed Views, Not UDFs
 
 ```sql
 -- SLOW: One BN API call per row (8000+ for medium binaries)
-SELECT func_start(from_ea), to_ea FROM xrefs WHERE is_code = 1;
+SELECT func_start(from_addr), to_addr FROM xrefs WHERE is_code = 1;
 
 -- FAST: Pure SQL using pre-computed view
 SELECT func_addr, callee_addr FROM callees;
@@ -384,8 +472,9 @@ not per row. Use them for any bulk call-graph analysis.
 - **No decompiler license:** Some HLIL surfaces (`pseudocode`, `hlil_vars`,
   `hlil_calls`) may be empty or unavailable depending on the BN tier. Check
   `capabilities`.
-- **No constraint on decompiler tables:** Query will be extremely slow
-  (decompiles all functions).
+- **Unbounded decompiler scan:** `pseudocode`/`hlil_vars` decompile every
+  function (slow — prefer `func_addr`). `hlil_calls`/`_hlil_ast` stream lazily,
+  so an unbounded full scan is still heavy but a `LIMIT`/bounded query is cheap.
 - **Invalid address:** Containing-function UDFs return NULL; use a scalar
   subquery when you need a nullable scalar result.
 - **Forgot `save()`:** Mutations succeed but disappear on exit. Always pair a

@@ -32,7 +32,7 @@ already exists, that's loaded instead.
 
 ```bash
 bnsql sample.exe --http 8080
-bnsql sample.dll -c "SELECT * FROM db_info"
+bnsql sample.dll -c "SELECT * FROM binary"
 bnsql firmware.bin
 ```
 
@@ -42,7 +42,7 @@ No manual `binaryninja --headless` pre-step is required.
 
 ```bash
 bnsql sample.bndb -c "SELECT * FROM funcs LIMIT 10"
-bnsql sample.bndb -c "SELECT * FROM db_info; SELECT COUNT(*) FROM funcs;"
+bnsql sample.bndb -c "SELECT * FROM binary; SELECT COUNT(*) FROM funcs;"
 ```
 
 **2. SQL File Execution**
@@ -83,8 +83,40 @@ bnsql sample.bndb --mcp 9998
 | `--bind <addr>` | Bind address for HTTP/MCP server (default: 127.0.0.1) |
 | `--token <token>` | Auth token for HTTP/MCP mode |
 | `-q, --quiet` | Suppress banner |
+| `--log-file <path>` | Write Binary Ninja log output (Info+) to a file; opened once, closed on exit. On Windows a live `tail` may be blocked while a server runs — use `--verbose` for a live view |
+| `-V, --verbose` | Raise log level to Debug and echo Binary Ninja logs to stdout |
 | `-h, --help` | Show help |
 | `-v, --version` | Show version |
+
+There is **no `--url` option** — the CLI always opens a file locally and cannot
+attach to an already-running server (the GUI plugin's, or another CLI's). Talk to
+a running server with `curl` or any HTTP client against `/query`.
+
+### GUI plugin equivalent (`Plugins → BNSQL`)
+
+`Start HTTP Server...` prompts for `port` **or** `host:port`, mirroring `--http`
+plus `--bind`:
+
+| Entry | Binds |
+|---|---|
+| `8080` | `127.0.0.1:8080` (default) |
+| `0` | `127.0.0.1`, random port |
+| `0.0.0.0:8080` | all interfaces |
+| `192.168.1.50:8080` | one interface |
+| `[::1]:8080` | IPv6 literal |
+
+Binding off-loopback prompts for an auth token (`--token` equivalent) and requires
+confirmation if left empty. Send it as `Authorization: Bearer <token>` or
+`X-XSQL-Token: <token>`. Without a valid token every request is `401`, including
+`/status`.
+
+**A successful off-loopback bind can still be unreachable, and that is usually the
+host firewall rather than bnsql.** Verified on Windows: the server listens on
+`0.0.0.0` (confirm with `Get-NetTCPConnection -LocalPort <port> -State Listen`;
+`LocalAddress` must read `0.0.0.0`, not `127.0.0.1`), yet inbound connections are
+dropped until a rule exists for the host process. Check the listening address
+first — if it is `0.0.0.0`, the bind worked and the block is network-level, so add
+a firewall rule instead of debugging the tool.
 
 ### REPL Commands
 
@@ -129,18 +161,22 @@ curl -X POST http://localhost:8080/query -d "SELECT * FROM strings WHERE content
 
 ## Runtime Controls (SQL)
 
-`bnsql` exposes runtime settings through pragmas:
+`bnsql` exposes runtime settings through the writable `runtime_settings` table:
 
 ```sql
-PRAGMA bnsql.query_timeout_ms;            -- get
-PRAGMA bnsql.query_timeout_ms = 60000;    -- set (0 disables)
-PRAGMA bnsql.hints_enabled = 1;           -- 1/0
+SELECT value FROM runtime_settings WHERE key='query_timeout_ms';         -- get
+UPDATE runtime_settings SET value='60000' WHERE key='query_timeout_ms';  -- set (0 disables)
+UPDATE runtime_settings SET value='1' WHERE key='hints_enabled';         -- 1/0
 ```
 
-The full pragma surface is enumerated by the `runtime_settings` table:
+The full runtime surface is enumerated by the `runtime_settings`
+table — columns `(key TEXT, value TEXT, type TEXT, scope TEXT)`, one live row per
+key. Change values via `UPDATE runtime_settings SET value=... WHERE key=...`;
+`timeout_push`/`timeout_pop` remain PRAGMAs (`PRAGMA bnsql.timeout_push = <ms>` /
+`PRAGMA bnsql.timeout_pop`):
 
 ```sql
-SELECT * FROM runtime_settings;
+SELECT key, value, type, scope, kind, settable FROM runtime_settings;
 ```
 
 The `capabilities` table exposes the runtime feature matrix — which mutations
@@ -163,12 +199,16 @@ your version):
 
 | Surface | INSERT | UPDATE | DELETE |
 |---------|--------|--------|--------|
-| `funcs` | Yes (creates function via BN API) | `name` | Yes |
+| `funcs` | Yes (creates function via BN API) | `name`, `prototype`, `comment` | Yes |
+| `segments` | Yes | `start_addr`, `end_addr`, `perm` | Yes |
 | `names` | Yes | `name` | Yes |
 | `comments` | Yes | `comment` | Yes |
-| `hlil_vars` | — | `name`, `type`, `comment` | — |
+| `bookmarks` | Yes | `comment` | Yes |
+| `pseudocode` | — | `comment` | Yes (clears comment) |
+| `hlil_vars` | — | `name`, `type`, `comment` | Yes (clears override) |
 | `types`, `type_members`, `type_enum_values` | Yes | Yes | Yes |
 | `patches` | Yes | Yes | Yes |
+| `runtime_settings` | — | `value` | — |
 
 After any of these mutations, run:
 
@@ -184,13 +224,13 @@ BN uses integer addresses. For display, use `printf()` or `hex()`:
 
 ```sql
 -- 32-bit format
-SELECT printf('0x%08X', address) AS addr FROM funcs;
+SELECT printf('0x%08X', addr) AS addr FROM funcs;
 
 -- 64-bit format
-SELECT printf('0x%016llX', address) AS addr FROM funcs;
+SELECT printf('0x%016llX', addr) AS addr FROM funcs;
 
 -- Auto-width via hex() UDF
-SELECT hex(address) AS addr FROM funcs;
+SELECT hex(addr) AS addr FROM funcs;
 ```
 
 ---

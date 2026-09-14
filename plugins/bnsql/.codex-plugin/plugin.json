@@ -1,6 +1,6 @@
 {
   "name": "bnsql",
-  "version": "0.0.10",
+  "version": "0.0.12",
   "description": "SQL interface to Binary Ninja databases for querying and CRUD operations on functions, xrefs, strings, types, and decompiled code",
   "author": {
     "name": "Elias Bachaalany",
@@ -9,7 +9,7 @@
   },
   "homepage": "https://github.com/0xeb/bnsql",
   "repository": "https://github.com/0xeb/bnsql-skills",
-  "license": "MIT",
+  "license": "LicenseRef-Human-Origin-Source-1.0",
   "keywords": [
     "binaryninja",
     "reverse-engineering",

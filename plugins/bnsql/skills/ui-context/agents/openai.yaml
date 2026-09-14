@@ -1,0 +1,3 @@
+interface:
+  display_name: "UI Context"
+  short_description: "Capture the live Binary Ninja view, selection, and address context."
