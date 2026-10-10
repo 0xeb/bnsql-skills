@@ -1,5 +1,11 @@
 # bnsql-skills
 
+<p align="center">
+  <a href="https://paypal.me/EliasBachaalany"><img alt="Donate with PayPal" src="https://img.shields.io/badge/Donate-PayPal-0070e0?style=for-the-badge&logo=paypal&logoColor=white"></a>
+  <a href="https://buymeacoffee.com/0xeb"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black"></a>
+  <a href="https://github.com/0xeb/bnsql-skills"><img alt="Star bnsql-skills on GitHub" src="https://img.shields.io/github/stars/0xeb/bnsql-skills?style=for-the-badge&logo=github&label=Star&color=24292f"></a>
+</p>
+
 Claude Code / Copilot CLI and Codex plugin packaging for [bnsql](https://github.com/0xeb/bnsql) — a [live SQL](https://github.com/0xeb/libxsql) interface to Binary Ninja databases.
 
 ## Prerequisites
@@ -99,6 +105,18 @@ If you want to test directly from a checkout, keep the repo where it is and use 
 
 - [bnsql](https://github.com/0xeb/bnsql) — CLI and plugin
 - [libxsql](https://github.com/0xeb/libxsql) — Core SQLite virtual table framework
+
+## Support
+
+If bnsql and these skills save you time, a donation funds the next release, and a star helps others find them.
+
+<p>
+  <a href="https://paypal.me/EliasBachaalany"><img alt="Donate with PayPal" src="https://img.shields.io/badge/Donate-PayPal-0070e0?style=for-the-badge&logo=paypal&logoColor=white"></a>
+  <a href="https://buymeacoffee.com/0xeb"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy_Me_a_Coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black"></a>
+  <a href="https://github.com/0xeb/bnsql-skills"><img alt="Star bnsql-skills on GitHub" src="https://img.shields.io/github/stars/0xeb/bnsql-skills?style=for-the-badge&logo=github&label=Star&color=24292f"></a>
+</p>
+
+Bug reports with a minimal reproduction are just as valuable.
 
 ## Author
 
