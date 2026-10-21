@@ -61,7 +61,7 @@ bnsql sample.bndb
 
 ```bash
 bnsql sample.bndb --http 8080
-# Then query via: curl -X POST http://localhost:8080/query -d "SELECT * FROM funcs"
+# Then query via: curl -X POST http://localhost:8080/query --data-binary "SELECT * FROM funcs"
 ```
 
 **5. MCP Server Mode (for Claude Desktop and other MCP clients)**
@@ -153,8 +153,8 @@ HTTP. Each HTTP `/query` body may also be a semicolon-separated script.
 bnsql sample.bndb --http 8080
 
 # Terminal 2: query many times, no startup cost
-curl -X POST http://localhost:8080/query -d "SELECT * FROM funcs LIMIT 5"
-curl -X POST http://localhost:8080/query -d "SELECT * FROM strings WHERE content LIKE '%error%'"
+curl -X POST http://localhost:8080/query --data-binary "SELECT * FROM funcs LIMIT 5"
+curl -X POST http://localhost:8080/query --data-binary "SELECT * FROM strings WHERE content LIKE '%error%'"
 ```
 
 ---
@@ -200,7 +200,7 @@ your version):
 | Surface | INSERT | UPDATE | DELETE |
 |---------|--------|--------|--------|
 | `funcs` | Yes (creates function via BN API) | `name`, `prototype`, `comment` | Yes |
-| `segments` | Yes | `start_addr`, `end_addr`, `perm` | Yes |
+| `segments` | Yes | `start_addr`, `end_addr`, `perm` (memory-region and loader-defined rows: `perm` only) | Yes (a region row removes the region; loader-defined rows: refused) |
 | `names` | Yes | `name` | Yes |
 | `comments` | Yes | `comment` | Yes |
 | `bookmarks` | Yes | `comment` | Yes |
@@ -251,7 +251,7 @@ bnsql sample.bndb --http --token X    # with auth
 ```
 
 ```bash
-curl -X POST http://localhost:8080/query -d "SELECT name, size FROM funcs LIMIT 5"
+curl -X POST http://localhost:8080/query --data-binary "SELECT name, size FROM funcs LIMIT 5"
 ```
 
 For endpoints, Python automation patterns, response format, and compatibility

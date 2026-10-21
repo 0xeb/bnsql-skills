@@ -82,7 +82,7 @@ bnsql sample.exe --http 8080
 bnsql sample.exe -c "SELECT * FROM binary"
 
 # Query over HTTP
-curl -X POST http://127.0.0.1:8080/query -d "SELECT name, size FROM funcs LIMIT 5"
+curl -X POST http://127.0.0.1:8080/query --data-binary "SELECT name, size FROM funcs LIMIT 5"
 ```
 
 Critical guardrails:
@@ -360,12 +360,19 @@ compiled binaries (executables, DLLs, firmware) and produces:
 ### Addresses
 
 Everything in a binary has an **address** — a memory location where code or
-data lives. BNSQL exposes addresses as unsigned integers. Use `hex(addr)`
-or `printf('0x%X', addr)` for display.
+data lives. BNSQL exposes addresses as SQLite INTEGERs (signed 64-bit). Use
+`hex(addr)` or `printf('0x%X', addr)` for display; both print the unsigned form.
 
 ```sql
 SELECT hex(addr) AS addr, name FROM funcs WHERE size > 1000;
 ```
+
+**High addresses (>= 2^63), e.g. kernel images at `0xFFFFF800...`:** SQL holds
+them as negative INTEGERs, so `ORDER BY addr` lists them first. Write them as hex
+literals (`0xFFFFF80000100000`) or the negative decimal, never as a decimal
+>= 2^63 (SQLite makes that a REAL, which matches nothing). `addr >= <high hex>`
+also includes every low address; the high half alone is
+`addr BETWEEN <high hex> AND -1`. Details: the disassembly and data skills.
 
 ### Functions
 

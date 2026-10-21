@@ -35,7 +35,7 @@ plus `set_name()` / `set_comment()` UDFs.
 | Surface | Operations | Columns |
 |---------|------------|---------|
 | `funcs` | INSERT/UPDATE/DELETE | `name`, `prototype`, `comment`; INSERT creates a function via BN API |
-| `segments` | INSERT/UPDATE/DELETE | `start_addr`, `end_addr`, `perm` |
+| `segments` | INSERT/UPDATE/DELETE | `start_addr`, `end_addr`, `perm` (user segments; a memory region's row: DELETE/`perm` only; loader-defined rows: `perm` only) |
 | `names` | INSERT/UPDATE/DELETE | `name` (global rename) |
 | `comments` | INSERT/UPDATE/DELETE | `comment` |
 | `bookmarks` | INSERT/UPDATE/DELETE | `comment` (BN user data Tags; `type` set at INSERT, default `Bookmarks`; `category` must be NULL/empty because BN has no category sub-level) |

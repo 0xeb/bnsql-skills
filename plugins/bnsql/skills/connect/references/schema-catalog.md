@@ -25,12 +25,12 @@ PRAGMA table_xinfo(<surface>);
 | `capabilities` | `connect` | Feature matrix — gate writes by checking this |
 | `runtime_settings` | `connect` | Runtime knobs: `(key, value, type, scope, kind, settable)`, 10 live rows; `kind` is `value`/`action` and `settable` is 1 only when `UPDATE` is accepted (`WHERE settable = 1` lists the tunable keys); writable — UPDATE `value` (`UPDATE runtime_settings SET value=... WHERE key=...`). `timeout_push`/`timeout_pop` stay PRAGMAs |
 | `funcs` | `disassembly` | Function table; writable for create/rename |
-| `segments` | `disassembly` | Memory layout; writable — INSERT/DELETE + UPDATE start_addr (rebase)/end_addr (resize)/perm |
+| `segments` | `disassembly` | Memory layout; writable — INSERT/DELETE + UPDATE start_addr (move)/end_addr (resize)/perm on user segments; DELETE/perm on memory-region rows act on the region; loader-defined rows: perm only (their own loader region); a region backing other rows too is refused |
 | `blocks` | `disassembly` | Basic blocks; filter by `func_addr` |
 | `cfg_edges` | `disassembly` | Intra-function control-flow edges (`func_addr`, `from_addr`, `to_addr`, `edge_type`); filter by `func_addr` |
 | `switch_tables` | `disassembly` | Switch/case jump tables via HLIL (`func_addr`, `instr_addr`, `table_addr`, `min_case`, `max_case`, `case_count`, `default_addr`); read-only. `table_addr`/`default_addr` NULL (not exposed by BN) |
 | `function_frames` | `disassembly` | Per-function stack frame via GetStackLayout (`func_addr`, `frame_size`, `arg_size`, `local_size`, `saved_reg_size`, `stack_base_reg`, `has_frame_pointer`); read-only, one row per function. `saved_reg_size`/`has_frame_pointer` NULL (not exposed by BN); `stack_base_reg` = arch SP (e.g. `rsp`) |
-| `data_items` | `disassembly` | Defined data items via `GetDataVariables` (`addr`, `name`, `data_type`, `size`, `value_repr`, `segment_name`, `is_string`, `is_initialized`); read-only, full-scan. `name`/`data_type`/`value_repr` NULL when unknown; scalar `value_repr` follows the target endianness; `segment_name` is the containing section |
+| `data_items` | `disassembly` | Defined data items via `GetDataVariables` (`addr`, `name`, `data_type`, `size`, `value_repr`, `segment_name`, `is_string`, `is_initialized`); read-only, full-scan. `name`/`data_type`/`value_repr` NULL when unknown; scalar `value_repr` follows the target endianness; `segment_name` is the containing section; `is_initialized` is 1 for loaded data (file bytes or a data memory region), 0 for BSS / unbacked bytes |
 | `dominators` | `disassembly` | Dominator tree over CFG blocks via `xsql::graph` (`func_addr`, `node_addr`, `idom_addr` NULL at entry, `depth`, `is_entry`); read-only; filter by `func_addr` |
 | `post_dominators` | `disassembly` | Post-dominator tree via `xsql::graph` (`func_addr`, `node_addr`, `ipdom_addr` NULL to exit, `depth`, `is_exit`); read-only; filter by `func_addr` |
 | `loops` | `disassembly` | Natural loops via `xsql::graph` (`func_addr`, `header_addr`, `latch_addr`, `start_addr`, `end_addr`, `depth`, `loop_kind`, `block_count`); read-only; filter by `func_addr` |
@@ -165,6 +165,17 @@ Canonical count of the bnsql SQL surface (regenerate from `sqlite_master` +
   FlexHex pattern syntax (`??` byte / `4?` nibble wildcards). Paired scalar
   `search_first(pattern)` returns the first match address (or NULL). It lazily scans
   initialized mapped bytes in bounded pages (no JSON, no `bv->Search`).
+- **High addresses (>= 2^63).** Every `addr`-like column holds an address at or
+  above `0x8000000000000000` as a negative INTEGER, and every table returns and
+  orders such rows the way SQLite does: `ORDER BY addr` lists the high half first
+  (`bytes` and `byte_search` walk their windows in that order). Write those
+  addresses as hex literals or the negative decimal, never as a decimal >= 2^63 (a
+  REAL that matches nothing). `addr >= <high hex>` also includes the low half; the
+  high half alone is `addr BETWEEN <high hex> AND -1`. `byte_search`'s hidden
+  `start_addr` / `end_addr` are unsigned bounds on where a match starts. `segments`
+  bounds are unsigned; the highest `end_addr` is `-1` (`0xFFFFFFFFFFFFFFFF`, Binary
+  Ninja's top: a segment cannot reach 2^64). The disassembly and data skills carry
+  the examples.
 - **Views: 30** — 22 public: `callers`, `callees`, `function_chunks`, `string_refs`,
   `entities`, `disasm_calls`, `hlil_v_calls`, `hlil_v_loops`, `hlil_v_ifs`,
   `hlil_v_comparisons`, `hlil_v_assignments`, `hlil_v_returns`, `types_v_structs`,
@@ -175,7 +186,10 @@ Canonical count of the bnsql SQL surface (regenerate from `sqlite_master` +
   `_hlil_ast_derefs`, `_hlil_ast_constants`, `_hlil_ast_vars`).
 - **Writable (capability-gated): 12** — `funcs` (INSERT / DELETE / UPDATE
   `name`/`prototype`/`comment`),
-  `segments` (INSERT / DELETE / UPDATE `start_addr` rebase, `end_addr` resize, `perm`),
+  `segments` (INSERT / DELETE / UPDATE `start_addr` move, `end_addr` resize, `perm` on user
+  segments; DELETE removes a memory region and `perm` sets its flags, its bounds are refused;
+  a loader-defined row takes `perm` only; a region backing other rows too and overlaps are
+  refused),
   `names` (INSERT / UPDATE `name` / DELETE), `comments` (INSERT / UPDATE / DELETE), `bookmarks`
   (INSERT / UPDATE `comment` / DELETE), `patches`
   (INSERT / UPDATE `patched_byte` / DELETE), `hlil_vars` (UPDATE `name`/`type`/`comment`,

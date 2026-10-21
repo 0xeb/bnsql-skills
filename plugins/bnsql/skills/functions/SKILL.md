@@ -11,7 +11,7 @@ allowed-tools:
 # SQL Function Catalog
 
 Use `SELECT name FROM pragma_function_list` for the live function list. The
-catalog below is canonical for v0.0.13 but verify against the runtime when in
+catalog below is canonical for v0.0.14 but verify against the runtime when in
 doubt.
 
 ## Performance class

@@ -101,8 +101,8 @@ Open the database once, query many times:
 bnsql sample.bndb --http 8080
 
 # Terminal 2
-curl -X POST http://localhost:8080/query -d "SELECT * FROM funcs LIMIT 5"
-curl -X POST http://localhost:8080/query -d "SELECT * FROM strings WHERE content LIKE '%password%'"
+curl -X POST http://localhost:8080/query --data-binary "SELECT * FROM funcs LIMIT 5"
+curl -X POST http://localhost:8080/query --data-binary "SELECT * FROM strings WHERE content LIKE '%password%'"
 # ... as many as needed; no per-query BN startup cost
 ```
 
