@@ -93,7 +93,7 @@ If you want to test directly from a checkout, keep the repo where it is and use 
 | `types` | Type system mechanics | Structs, enums, typedefs, function signatures |
 | `functions` | SQL functions reference | Look up any bnsql SQL function signature |
 | `python` | Execute Python inside Binary Ninja (`bnsql_python`) | Direct Binary Ninja API access when SQL surfaces are insufficient |
-| `ui-context` | Capture live Binary Ninja UI context (`get_ui_context_json`) | Resolving "here"/"this"/current view/selection in the BN GUI |
+| `look` | What you see in the Binary Ninja GUI (`get_ui_context_json`) | Resolving "here"/"this"/current view/selection in the BN GUI |
 | `analysis` | Analysis workflows and scenarios | Security audits, library detection, advanced SQL patterns |
 
 ## Notes

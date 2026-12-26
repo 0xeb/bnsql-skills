@@ -132,4 +132,4 @@ asynchronously while bnsql waits for completion:
 ## Related
 
 - `connect` — runtime/PRAGMA surface, routing.
-- `ui-context` — `get_ui_context_json()` also uses the same GUI Python bridge.
+- `look` — `get_ui_context_json()` also uses the same GUI Python bridge.

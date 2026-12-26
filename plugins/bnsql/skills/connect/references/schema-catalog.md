@@ -66,7 +66,7 @@ PRAGMA table_xinfo(<surface>);
 | `patches` | `annotations` | Byte patches; writable |
 | `entities` | `analysis` | Unified discovery view (see column shape below) |
 
-**Function (not a table):** `get_ui_context_json()` — owner skill `ui-context`.
+**Function (not a table):** `get_ui_context_json()` — owner skill `look`.
 Returns a JSON envelope of the live Binary Ninja GUI state (view kind **and IL
 level**, cursor, function, segment, selection, highlight, plus a `panes[]` array
 when the tab is split). Live only in the GUI plugin; the CLI / `--http` / `--mcp`

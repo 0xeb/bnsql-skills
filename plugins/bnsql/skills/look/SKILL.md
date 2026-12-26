@@ -1,6 +1,6 @@
 ---
-name: ui-context
-description: "Capture live Binary Ninja UI context. Use when the user references what's on screen, what's selected, the current view/function, or says 'here'/'this' in the BN GUI."
+name: look
+description: "Look at what the user sees in the Binary Ninja GUI: the current view, function, address and selection. Use when the user says here, this, what am I looking at, what's selected or what's on my screen in BN. Not for searching the database."
 allowed-tools:
   - Bash
   - Read
@@ -8,7 +8,7 @@ allowed-tools:
   - Grep
 ---
 
-# UI Context
+# Look
 
 Answer "what am I looking at / where is my cursor / what's selected" for a live
 Binary Ninja **GUI** session, by capturing the current UI state as a JSON envelope.

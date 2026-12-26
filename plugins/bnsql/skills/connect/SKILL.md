@@ -108,7 +108,7 @@ Critical guardrails:
 Everything above is the CLI. One surface exists **only** inside a running Binary
 Ninja GUI, because it needs a live UI:
 
-- `get_ui_context_json()` — what the user is looking at (see the `ui-context` skill)
+- `get_ui_context_json()` — what the user is looking at (see the `look` skill)
 
 `bnsql_python()` / `bnsql_python_file()` work in **every** runtime — headless
 CLI/`--http`/`--mcp` and the GUI plugin alike (see the `python` skill). The GUI
@@ -122,8 +122,12 @@ menu, then you query it over HTTP exactly as you would a CLI server:
 |---|---|
 | `Run SQL Query...` | one-off query in a dialog |
 | `Show Tables` | list the surface |
-| `Start HTTP Server...` | prompts for `port` or `host:port` |
-| `Stop HTTP Server` / `HTTP Server Status` | lifecycle |
+| `Start HTTP Server...` | serves the current tab's file; prompts for `port` or `host:port` (empty: first free port from 8080) |
+| `Start HTTP Servers for All Tabs` | one loopback server per open file, free ports picked automatically |
+| `Stop HTTP Server` / `HTTP Server Status` | stop the current file's server / list every server with its port and file |
+
+Each open file has its own server, so ask the analyst which port serves which
+file (`HTTP Server Status` lists them). Closing a file's tab stops its server.
 
 The prompt accepts a bare port (`8080` → loopback) or `host:port`
 (`0.0.0.0:8080`, `192.168.1.50:8080`, `[::1]:8080`). **Binding off-loopback
@@ -282,7 +286,7 @@ Use this deterministic mapping for initial routing:
 | type creation/struct/enum/member work | `types` | `SELECT * FROM types LIMIT 20;` |
 | SQL function lookup/signature recall | `functions` | `SELECT name FROM pragma_function_list;` |
 | runtime knobs / pragma surface / timeouts | `connect` | `SELECT key, value FROM runtime_settings;` |
-| what's on screen / current view / selection ("here", "this") | `ui-context` | `SELECT get_ui_context_json();` |
+| what's on screen / current view / selection ("here", "this") | `look` | `SELECT get_ui_context_json();` |
 | run Python / custom algorithm / BN API not in a table | `python` | `SELECT bnsql_python('...');` |
 
 When prompts span domains, execute in this order:

@@ -94,16 +94,23 @@ a running server with `curl` or any HTTP client against `/query`.
 
 ### GUI plugin equivalent (`Plugins → BNSQL`)
 
-`Start HTTP Server...` prompts for `port` **or** `host:port`, mirroring `--http`
-plus `--bind`:
+`Start HTTP Server...` serves the file open in the current tab and prompts for
+`port` **or** `host:port`, mirroring `--http` plus `--bind`:
 
 | Entry | Binds |
 |---|---|
-| `8080` | `127.0.0.1:8080` (default) |
+| *(empty)* | `127.0.0.1`, first free port from `8080` |
+| `8080` | `127.0.0.1:8080` |
 | `0` | `127.0.0.1`, random port |
 | `0.0.0.0:8080` | all interfaces |
 | `192.168.1.50:8080` | one interface |
 | `[::1]:8080` | IPv6 literal |
+
+Each open file gets its own server and port; `Start HTTP Servers for All Tabs`
+serves every open file on loopback at once. A server always serves the file's
+analysis view, even when its tab shows Raw, and stops when the file's tab is
+closed. The servers share one set of runtime settings and run one statement at a
+time between them.
 
 Binding off-loopback prompts for an auth token (`--token` equivalent) and requires
 confirmation if left empty. Send it as `Authorization: Bearer <token>` or

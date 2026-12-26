@@ -1,0 +1,3 @@
+interface:
+  display_name: "Look"
+  short_description: "Look at the live Binary Ninja view, selection and address."
